@@ -83,3 +83,22 @@ func TestGitCloneAndPull(t *testing.T) {
 		t.Fatalf("pull: %+v %v", docs, err)
 	}
 }
+
+func TestDirSkipsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	os.WriteFile(outside, []byte("TOP SECRET"), 0o644)
+	write(t, root, "all/ok.md", "fine")
+	if err := os.Symlink(outside, filepath.Join(root, "all", "leak.md")); err != nil {
+		t.Skip(err)
+	}
+	docs, err := Dir(root, true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range docs {
+		if d.Path == "all/leak.md" {
+			t.Fatal("symlink pointing outside the source was indexed")
+		}
+	}
+}

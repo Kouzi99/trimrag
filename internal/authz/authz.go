@@ -57,12 +57,13 @@ func Principals(claims map[string]any, paths []string, public string) []string {
 			}
 			cur = m[k]
 		}
-		switch val := cur.(type) {
-		case string:
-			set[val] = true
-		case []any:
-			for _, x := range val {
-				if s, ok := x.(string); ok && s != "" {
+		if s, ok := cur.(string); ok {
+			cur = []any{s}
+		}
+		if arr, ok := cur.([]any); ok {
+			for _, x := range arr {
+				// "user:" is reserved for per-user principals; a group with that name must not impersonate a user
+				if s, ok := x.(string); ok && s != "" && !strings.HasPrefix(s, "user:") {
 					set[s] = true
 				}
 			}

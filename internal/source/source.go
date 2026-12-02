@@ -32,7 +32,8 @@ func Dir(root string, fromTopDir bool, fixed []string) ([]kb.Doc, error) {
 			}
 			return nil
 		}
-		if !textExt[strings.ToLower(filepath.Ext(p))] {
+		// only regular files: a symlink (e.g. in a cloned repo) could point at secrets outside the source
+		if !d.Type().IsRegular() || !textExt[strings.ToLower(filepath.Ext(p))] {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
@@ -61,16 +62,16 @@ func Dir(root string, fromTopDir bool, fixed []string) ([]kb.Doc, error) {
 // Git clones or fast-forwards a repo into cacheDir and reads it like Dir with fixed principals.
 // token (optional) is sent as HTTP basic auth, which GitHub/GitLab/Gitea accept for HTTPS clones.
 func Git(ctx context.Context, url, branch, cacheDir, token string, fixed []string) ([]kb.Doc, error) {
-	var args []string
-	if token != "" {
+	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if token != "" { // via env, not argv: argv is visible to every user in the process list
 		basic := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
-		args = append(args, "-c", "http.extraHeader=Authorization: Basic "+basic)
+		env = append(env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic "+basic)
 	}
 	run := func(a ...string) error {
-		cmd := exec.CommandContext(ctx, "git", append(args, a...)...)
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+		cmd := exec.CommandContext(ctx, "git", a...)
+		cmd.Env = env
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("git %s: %v: %s", a[0], err, out) // token is in args, never in output
+			return fmt.Errorf("git %s: %v: %s", a[0], err, out)
 		}
 		return nil
 	}

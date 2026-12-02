@@ -87,3 +87,10 @@ func TestPrincipalsGroupsClaim(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestClaimCannotImpersonateUser(t *testing.T) {
+	got := Principals(map[string]any{"groups": []any{"user:alice", "dev"}}, []string{"groups"}, "")
+	if slices.Contains(got, "user:alice") {
+		t.Fatalf("group claim produced a user principal: %v", got)
+	}
+}
