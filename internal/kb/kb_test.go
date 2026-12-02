@@ -222,3 +222,11 @@ func TestUploadAmplification(t *testing.T) {
 		t.Fatalf("amplified upload must be refused (embedded %d texts)", e.calls)
 	}
 }
+
+func TestUploadChunkCountCap(t *testing.T) {
+	s, _, _ := svc()
+	text := strings.Repeat("# h\nx\n", MaxUploadChunks+1) // small in bytes, many chunks
+	if _, err := s.Add(ctx, bob, "T", text, []string{"dev"}); err == nil {
+		t.Fatal("upload with too many chunks must be refused")
+	}
+}

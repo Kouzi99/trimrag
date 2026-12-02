@@ -27,6 +27,9 @@ var ErrForbidden = errors.New("forbidden")
 // MaxUploadBytes caps add_document so one call cannot flood the embedding endpoint.
 const MaxUploadBytes = 256 << 10
 
+// MaxUploadChunks caps how many embeddings one add_document may cost.
+const MaxUploadChunks = 256
+
 // Chunk is one indexed piece of a document.
 type Chunk struct {
 	ID         string
@@ -140,12 +143,8 @@ func (s *Service) Add(ctx context.Context, c authz.Caller, title, text string, p
 	if len(title) > 256 || len(text) > MaxUploadBytes {
 		return "", fmt.Errorf("title max 256 bytes, text max %d KB", MaxUploadBytes>>10)
 	}
-	total := 0 // the title is repeated in every chunk, so cap what actually gets embedded
-	for _, p := range Split(title, text, 1500) {
-		total += len(p)
-	}
-	if total > 2*MaxUploadBytes {
-		return "", errors.New("document splits into too many small sections; merge them")
+	if n := len(Split(title, text, 1500)); n > MaxUploadChunks {
+		return "", fmt.Errorf("document splits into %d sections (max %d); merge small sections", n, MaxUploadChunks)
 	}
 	for _, p := range principals {
 		if !slices.Contains(c.Principals, p) {
