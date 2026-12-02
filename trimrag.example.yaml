@@ -1,0 +1,31 @@
+# ${VAR} is expanded from the environment.
+listen: ":8000"
+resource_url: https://kb.example.com/mcp      # optional: advertises OAuth protected resource metadata
+oidc:
+  issuer: https://idp.example.com/realms/acme
+  jwks_url: https://idp.example.com/realms/acme/protocol/openid-connect/certs
+  audience: trimrag                            # tokens must be issued for this server
+  principal_claims: [realm_access.roles]       # Keycloak; Entra/Okta/Authentik: [groups]
+public_principal: all                          # everyone signed in gets this principal
+uploaders: [editors]                           # may call add_document (only into their own groups)
+approvers: [kb-admins]                         # may approve uploads and see pending ones
+qdrant:
+  url: http://qdrant:6333
+  api_key: ${QDRANT_API_KEY}
+  collection: trimrag
+  layout: shared                               # shared | per_principal
+embedding:
+  url: http://tei:80/v1                        # any OpenAI-compatible /embeddings endpoint
+  api_key: ${EMBEDDING_API_KEY}
+  model: Qwen/Qwen3-Embedding-0.6B
+cache_dir: /cache
+sources:
+  - name: handbook
+    type: dir
+    path: /data/handbook
+    principals_from_top_dir: true              # /data/handbook/<group>/file.md
+  - name: platform-docs
+    type: git
+    url: https://github.com/acme/platform
+    token: ${GITHUB_TOKEN}                     # optional, read-only token for private repos
+    principals: [engineering]
