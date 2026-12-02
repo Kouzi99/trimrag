@@ -24,6 +24,9 @@ const (
 
 var ErrForbidden = errors.New("forbidden")
 
+// MaxUploadBytes caps add_document so one call cannot flood the embedding endpoint.
+const MaxUploadBytes = 256 << 10
+
 // Chunk is one indexed piece of a document.
 type Chunk struct {
 	ID         string
@@ -133,6 +136,9 @@ func (s *Service) Add(ctx context.Context, c authz.Caller, title, text string, p
 	}
 	if strings.TrimSpace(title) == "" || strings.TrimSpace(text) == "" || len(principals) == 0 {
 		return "", errors.New("title, text and principals are required")
+	}
+	if len(text)+len(title) > MaxUploadBytes {
+		return "", fmt.Errorf("document too large (max %d KB)", MaxUploadBytes>>10)
 	}
 	for _, p := range principals {
 		if !slices.Contains(c.Principals, p) {

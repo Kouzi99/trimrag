@@ -203,3 +203,10 @@ func TestSplit(t *testing.T) {
 		t.Fatal("empty text must give no chunks")
 	}
 }
+
+func TestUploadSizeLimit(t *testing.T) {
+	s, _, _ := svc()
+	if _, err := s.Add(ctx, bob, "Big", strings.Repeat("x", MaxUploadBytes+1), []string{"dev"}); err == nil {
+		t.Fatal("oversized upload must be refused")
+	}
+}
