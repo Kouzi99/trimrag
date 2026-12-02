@@ -137,8 +137,15 @@ func (s *Service) Add(ctx context.Context, c authz.Caller, title, text string, p
 	if strings.TrimSpace(title) == "" || strings.TrimSpace(text) == "" || len(principals) == 0 {
 		return "", errors.New("title, text and principals are required")
 	}
-	if len(text)+len(title) > MaxUploadBytes {
-		return "", fmt.Errorf("document too large (max %d KB)", MaxUploadBytes>>10)
+	if len(title) > 256 || len(text) > MaxUploadBytes {
+		return "", fmt.Errorf("title max 256 bytes, text max %d KB", MaxUploadBytes>>10)
+	}
+	total := 0 // the title is repeated in every chunk, so cap what actually gets embedded
+	for _, p := range Split(title, text, 1500) {
+		total += len(p)
+	}
+	if total > 2*MaxUploadBytes {
+		return "", errors.New("document splits into too many small sections; merge them")
 	}
 	for _, p := range principals {
 		if !slices.Contains(c.Principals, p) {

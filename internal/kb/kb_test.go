@@ -210,3 +210,15 @@ func TestUploadSizeLimit(t *testing.T) {
 		t.Fatal("oversized upload must be refused")
 	}
 }
+
+func TestUploadAmplification(t *testing.T) {
+	s, _, e := svc()
+	if _, err := s.Add(ctx, bob, strings.Repeat("t", 300), "body", []string{"dev"}); err == nil {
+		t.Fatal("long title must be refused")
+	}
+	// many tiny sections: each chunk repeats the title, so the embedded volume must still be capped
+	text := strings.Repeat("# h\nx\n", (MaxUploadBytes-256)/6)
+	if _, err := s.Add(ctx, bob, strings.Repeat("t", 256), text, []string{"dev"}); err == nil {
+		t.Fatalf("amplified upload must be refused (embedded %d texts)", e.calls)
+	}
+}
