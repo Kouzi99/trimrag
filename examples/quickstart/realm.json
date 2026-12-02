@@ -1,0 +1,25 @@
+{
+  "realm": "demo",
+  "enabled": true,
+  "roles": {"realm": [{"name": "engineering"}, {"name": "finance"}, {"name": "kb-admin"}]},
+  "clients": [{
+    "clientId": "demo-cli",
+    "publicClient": true,
+    "directAccessGrantsEnabled": true,
+    "standardFlowEnabled": false,
+    "protocolMappers": [{
+      "name": "audience-trimrag",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {"included.custom.audience": "trimrag", "access.token.claim": "true", "id.token.claim": "false"}
+    }]
+  }],
+  "users": [
+    {"username": "alice", "enabled": true, "email": "alice@example.com", "emailVerified": true, "firstName": "Alice", "lastName": "Eng",
+     "credentials": [{"type": "password", "value": "demo", "temporary": false}], "realmRoles": ["engineering"]},
+    {"username": "bob", "enabled": true, "email": "bob@example.com", "emailVerified": true, "firstName": "Bob", "lastName": "Fin",
+     "credentials": [{"type": "password", "value": "demo", "temporary": false}], "realmRoles": ["finance"]},
+    {"username": "carol", "enabled": true, "email": "carol@example.com", "emailVerified": true, "firstName": "Carol", "lastName": "Admin",
+     "credentials": [{"type": "password", "value": "demo", "temporary": false}], "realmRoles": ["kb-admin"]}
+  ]
+}

@@ -1,0 +1,23 @@
+listen: ":8000"
+oidc:
+  issuer: http://localhost:${KC_PORT}/realms/demo
+  jwks_url: http://keycloak:8080/realms/demo/protocol/openid-connect/certs
+  audience: trimrag
+  principal_claims: [realm_access.roles]
+public_principal: all
+uploaders: [engineering, finance]
+approvers: [kb-admin]
+qdrant:
+  url: http://qdrant:6333
+  api_key: quickstart-qdrant-key
+  collection: trimrag
+  layout: shared
+embedding:
+  url: http://ollama:11434/v1
+  model: nomic-embed-text
+cache_dir: /cache
+sources:
+  - name: docs
+    type: dir
+    path: /docs
+    principals_from_top_dir: true    # docs/<group>/...

@@ -1,0 +1,60 @@
+# trimrag quickstart: docker compose up -d && ./demo.sh
+# Ports: Keycloak ${KC_PORT:-8080}, trimrag MCP ${TRIMRAG_PORT:-8000}.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:${KC_PORT:-8080}   # fixed issuer for tokens from the host
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"          # trimrag reaches it as http://keycloak:8080
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/realm.json:ro
+    ports: ["${KC_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 60
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    environment:
+      QDRANT__SERVICE__API_KEY: quickstart-qdrant-key   # not published; change for anything real
+
+  ollama:   # embeddings; swap for TEI, vLLM or any OpenAI-compatible endpoint
+    image: ollama/ollama:latest
+    entrypoint: ["sh", "-c", "ollama serve & sleep 3 && ollama pull nomic-embed-text && wait"]
+    volumes: [ollama:/root/.ollama]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q nomic-embed-text"]
+      interval: 5s
+      retries: 120
+
+  trimrag:
+    image: ghcr.io/kouzi99/trimrag:latest
+    build: ../..
+    environment:
+      KC_PORT: ${KC_PORT:-8080}
+    volumes:
+      - ./trimrag.yaml:/etc/trimrag/trimrag.yaml:ro
+    ports: ["${TRIMRAG_PORT:-8000}:8000"]
+    depends_on:
+      keycloak: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+      qdrant: {condition: service_started}
+
+  ingest:
+    image: ghcr.io/kouzi99/trimrag:latest
+    command: ["ingest", "-c", "/etc/trimrag/trimrag.yaml", "-every", "1m"]
+    environment:
+      KC_PORT: ${KC_PORT:-8080}
+    volumes:
+      - ./trimrag.yaml:/etc/trimrag/trimrag.yaml:ro
+      - ./docs:/docs:ro
+    depends_on:
+      trimrag: {condition: service_started}
+
+volumes:
+  ollama:

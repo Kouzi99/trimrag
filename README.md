@@ -12,6 +12,18 @@ trimrag lets every MCP client (LibreChat, VS Code, Cline, Claude, your own agent
 - **Bring your own embeddings.** Any OpenAI-compatible `/embeddings` endpoint: TEI, vLLM, Ollama, OpenAI, a gateway.
 - **One static binary** (~10 MB, image ~48 MB with git).
 
+## Where it fits
+
+Use trimrag as **an index**, not as the place where documents live. The source of truth stays in Git, a wiki, Confluence or Notion; trimrag copies it on a schedule so agents can search semantically across all of it with one set of permissions.
+
+| | Live, through the source's own MCP server | Indexed in trimrag |
+|---|---|---|
+| Data | stays in the source | synced copy in the vector store |
+| Permissions | enforced by the source (user's own token) | mapped per library/space to IdP groups |
+| Search | the source's keyword search, always fresh | semantic, across sources, as fresh as the last sync |
+
+Both can sit behind the same MCP gateway. Pick per source. `add_document` is for knowledge that has no other home (a note saved from chat); disable it with `uploaders: []` if every document must come from a source system.
+
 ## MCP tools
 
 | Tool | Who | What |
@@ -32,14 +44,24 @@ trimrag: verify JWT → principals = groups ∪ {public} ∪ {user:<sub>}
 
 Configure your IdP to put the trimrag audience into access tokens (Keycloak: an *Audience* protocol mapper on the client). If you run a gateway in front (tested with [agentgateway](https://agentgateway.dev)), forward the bearer token to trimrag (`backendAuth: passthrough`); the gateway can add its own per-tool rules on top.
 
-## Quick start
+## Try it in five minutes
 
 ```sh
-cp trimrag.example.yaml trimrag.yaml   # edit issuer, audience, qdrant, embedding, sources
-docker build -t trimrag .
-docker run -v $PWD/trimrag.yaml:/etc/trimrag/trimrag.yaml:ro -p 8000:8000 trimrag            # MCP at :8000/mcp
-docker run -v $PWD/trimrag.yaml:/etc/trimrag/trimrag.yaml:ro trimrag ingest -c /etc/trimrag/trimrag.yaml -every 5m
+git clone https://github.com/Kouzi99/trimrag && cd trimrag/examples/quickstart
+docker compose up -d          # Keycloak, Qdrant, Ollama (embeddings), trimrag, ingest
+./demo.sh                     # alice (engineering) and bob (finance) see different documents
 ```
+
+The first start pulls a small embedding model. Users `alice`, `bob`, `carol` (approver), password `demo`. Point any MCP client at `http://localhost:8000/mcp` with a token from the `demo` realm.
+
+## Install
+
+```sh
+docker run -v $PWD/trimrag.yaml:/etc/trimrag/trimrag.yaml:ro -p 8000:8000 ghcr.io/kouzi99/trimrag          # MCP at :8000/mcp
+docker run -v $PWD/trimrag.yaml:/etc/trimrag/trimrag.yaml:ro ghcr.io/kouzi99/trimrag ingest -c /etc/trimrag/trimrag.yaml -every 5m
+```
+
+Binaries for Linux and macOS are on the [releases page](https://github.com/Kouzi99/trimrag/releases). Start from [`trimrag.example.yaml`](trimrag.example.yaml).
 
 Requirements: Qdrant ≥ 1.10, an embeddings endpoint, an OIDC provider.
 
